@@ -61,7 +61,8 @@ unnecessary parallel agents and resource use.
 
 Use Next.js App Router, strict TypeScript, npm, src/, the @/* alias, MongoDB
 Atlas, Mongoose, NextAuth.js (Auth.js for Next.js), Tailwind CSS, Shadcn UI,
-Zod, React Hook Form, the official Resend SDK, React Email, Vitest and Vercel.
+Zod, React Hook Form, Brevo's transactional email HTTP API via native server-side
+fetch, React Email, Vitest and Vercel.
 Build the backend before dependent frontend features. Explain and obtain
 approval for additional libraries. Verify version compatibility with approved
 official documentation. Introduce feature dependencies only in approved phases.
@@ -110,8 +111,9 @@ prevent duplicates and race conditions.
   OTPs in API responses or logs.
 - Implement rate limits during authentication development for registration,
   sign-in, OTP verification, resend and recovery. Do not defer to abuse review.
-- Use only the official Resend SDK and reusable React Email templates on the
-  server. No Nodemailer, @types/nodemailer, Gmail SMTP or other SMTP provider.
+- Use only Brevo's transactional email HTTP API via native server-side fetch
+  and reusable React Email templates. Keep all email delivery on the server.
+  No Nodemailer, @types/nodemailer, Gmail SMTP or other SMTP provider.
   Support registration verification, OTP resend, welcome after verification,
   forgot-password requests, secure password reset, password change notification
   and optional anonymous feedback notifications respecting recipient preferences.
@@ -137,7 +139,8 @@ production test accounts. Never expose connection strings.
 ## 14. Environment and secrets
 
 Never commit .env or .env.local. Keep .env.example placeholder-only with
-MONGODB_URI, AUTH_SECRET, RESEND_API_KEY, EMAIL_FROM, APP_URL and OTP_SECRET.
+MONGODB_URI, AUTH_SECRET, EMAIL_PROVIDER, BREVO_API_KEY, EMAIL_FROM, APP_URL
+and OTP_SECRET. Set EMAIL_PROVIDER to brevo and keep BREVO_API_KEY server-side.
 Keep AUTH_SECRET and OTP_SECRET independent. Verify names without displaying
 values in output, reports or logs. Keep credentials, API keys and secrets
 server-side. Never put secrets in NEXT_PUBLIC_ variables. Obtain approval

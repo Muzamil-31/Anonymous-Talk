@@ -30,7 +30,8 @@ database, authenticates a user or sends a message.
 | `src/config`, `src/constants`, `src/types` | Configuration, policy values and shared contracts |
 | `src/schemas`, `src/services` | Request validation and business rules |
 | `src/lib`, `src/models` | Infrastructure clients and persistence |
-| `src/emails` | Future React Email templates delivered through Resend |
+| `src/emails` | HTML and plain-text templates for registration and resend OTPs, welcome emails, password recovery, password changes and feedback notifications |
+| `src/lib/brevo.ts` | Server-only delivery through Brevo's transactional email HTTP API using native fetch, a 10-second timeout and no automatic retries |
 | `src/utils` | Independent reusable helpers |
 | `tests` | Unit, integration and end-to-end checks |
 

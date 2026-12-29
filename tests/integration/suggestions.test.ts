@@ -5,6 +5,7 @@ import { suggestQuestions } from "@/services/ai.service";
 import { enforceLimit, visitorBucket } from "@/lib/rate-limit";
 import { suggestionPrompt } from "@/constants/prompts";
 import { fallbackQuestions } from "@/constants/fallback-questions";
+import { questionListSchema } from "@/schemas/ai.schema";
 
 const mocks = vi.hoisted(() => ({ create: vi.fn(), options: vi.fn(), increment: vi.fn() }));
 vi.mock("server-only", () => ({}));
@@ -61,7 +62,9 @@ it.each([model, "openrouter/free", ""])("uses only constrained free requests for
   expect(response.status).toBe(200);
   const { data } = await response.json();
   expect(data.source).toBe("ai");
+  expect(data.questions).toHaveLength(3);
   expect(new Set(data.questions).size).toBe(3);
+  expect(questionListSchema.safeParse(data.questions).success).toBe(true);
   expect(mocks.options).toHaveBeenCalledWith(expect.objectContaining({
     baseURL: "https://openrouter.ai/api/v1", timeout: 30000, maxRetries: 0,
     fetchOptions: { redirect: "error" },
@@ -69,6 +72,7 @@ it.each([model, "openrouter/free", ""])("uses only constrained free requests for
   const body = mocks.create.mock.calls[0][0];
   expect(body).toEqual({
     model: selected || "openrouter/free", input: suggestionPrompt, store: false,
+    reasoning: { effort: "none" },
     text: { format: expect.objectContaining({ type: "json_schema", strict: true }) },
     provider: { allow_fallbacks: false, require_parameters: true,
       max_price: { prompt: 0, completion: 0, request: 0 } },
@@ -143,16 +147,34 @@ it("counts failed calls toward the daily visitor limit without retrying or switc
   expect(mocks.create.mock.calls.map(([body]) => body.model)).toEqual(Array(5).fill(model));
 });
 
-it.each([model, "openrouter/free"])("uses local questions for incomplete or malformed %s output", async selected => {
+it("accepts 15 words and rejects longer questions or invalid question marks", () => {
+  const limit = "What is one thing you would like to learn about the world around you today?";
+  const valid = [limit, "What interests you most about music?", "What do you value most in a good friend?"];
+  expect(questionListSchema.safeParse(valid).success).toBe(true);
+  for (const invalid of [limit.replace("today?", "starting today?"), limit.slice(0, -1), limit + "?"]) {
+    expect(questionListSchema.safeParse([invalid, ...valid.slice(1)]).success).toBe(false);
+  }
+});
+
+it.each([model, "openrouter/free"])("uses local questions for invalid provider responses from %s", async selected => {
   vi.stubEnv("AI_MODEL", selected);
-  mocks.create.mockResolvedValueOnce({ status: "incomplete", output_text: JSON.stringify(output) })
-    .mockResolvedValueOnce({ status: "completed", output_text: "{" });
-  for (let i = 0; i < 2; i++) {
+  // Valid JSON must never override an unsuccessful provider status.
+  const outputText = JSON.stringify(output);
+  const responses = [
+    { status: "incomplete", output_text: outputText },
+    { status: "incomplete", incomplete_details: { reason: "max_output_tokens" }, output_text: outputText },
+    { status: "failed", output_text: outputText },
+    { status: "completed", output_text: "{" },
+  ];
+  for (const response of responses) {
+    // Space requests so the visitor limit cannot mask a provider failure.
+    vi.advanceTimersByTime(60_000);
+    mocks.create.mockResolvedValueOnce(response);
     const result = await POST(request());
     expect(result.status).toBe(200);
     expect((await result.json()).data).toEqual(fallback);
   }
-  expect(mocks.create).toHaveBeenCalledTimes(2);
+  expect(mocks.create).toHaveBeenCalledTimes(responses.length);
 });
 
 it("limits daily calls to five per visitor and forty globally, resetting at UTC midnight", async () => {

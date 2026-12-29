@@ -4,7 +4,6 @@ import {
   getAppUrl,
   getAuthSecret,
   getBrevoConfig,
-  getEmailConfig,
   getMongoUri,
   getOtpSecret,
 } from "../../src/config/env";
@@ -15,7 +14,6 @@ vi.mock("server-only", () => ({}));
 const fixture = {
   APP_URL: "https://feedback.example.test/",
   MONGODB_URI: "mongodb+srv://tester:synthetic@cluster.example.test/app?retryWrites=true",
-  RESEND_API_KEY: "synthetic-mail-key",
   EMAIL_PROVIDER: "brevo",
   BREVO_API_KEY: "synthetic-brevo-key",
   EMAIL_FROM: "Anonymous Talk <noreply@example.test>",
@@ -51,21 +49,22 @@ describe("free-only AI configuration", () => {
 });
 
 describe("feature-specific server configuration", () => {
-  it("parses the Brevo sender without a Resend key", () => {
-    expect(getBrevoConfig({ ...fixture, RESEND_API_KEY: undefined })).toEqual({
+  it("parses the Brevo sender using only email settings", () => {
+    const { EMAIL_PROVIDER, BREVO_API_KEY, EMAIL_FROM } = fixture;
+    expect(getBrevoConfig({ EMAIL_PROVIDER, BREVO_API_KEY, EMAIL_FROM })).toEqual({
       apiKey: fixture.BREVO_API_KEY, sender: { name: "Anonymous Talk", email: "noreply@example.test" },
     });
     expect(getBrevoConfig({ ...fixture, EMAIL_FROM: "test@example.org" }).sender.email).toBe("test@example.org");
-    expect(() => getBrevoConfig({ ...fixture, EMAIL_PROVIDER: "resend" })).toThrow("EMAIL_PROVIDER");
+    expect(() => getBrevoConfig({ ...fixture, EMAIL_PROVIDER: "other" })).toThrow("EMAIL_PROVIDER");
     expect(() => getBrevoConfig({ ...fixture, BREVO_API_KEY: "bad key" })).toThrow("BREVO_API_KEY");
   });
 
   it("returns only the requested settings", () => {
     expect(getAppUrl(fixture)).toBe("https://feedback.example.test");
     expect(getMongoUri(fixture)).toBe(fixture.MONGODB_URI);
-    expect(getEmailConfig(fixture)).toEqual({
-      from: fixture.EMAIL_FROM,
-      apiKey: fixture.RESEND_API_KEY,
+    expect(getBrevoConfig(fixture)).toEqual({
+      sender: { name: "Anonymous Talk", email: "noreply@example.test" },
+      apiKey: fixture.BREVO_API_KEY,
     });
     expect(getAuthSecret(fixture)).toBe(fixture.AUTH_SECRET);
     expect(getOtpSecret(fixture)).toBe(fixture.OTP_SECRET);
@@ -84,10 +83,9 @@ describe("feature-specific server configuration", () => {
     AUTH_SECRET: getAuthSecret,
     OTP_SECRET: getOtpSecret,
     MONGODB_URI: getMongoUri,
-    RESEND_API_KEY: getEmailConfig,
     EMAIL_PROVIDER: getBrevoConfig,
     BREVO_API_KEY: getBrevoConfig,
-    EMAIL_FROM: getEmailConfig,
+    EMAIL_FROM: getBrevoConfig,
   };
   for (const [name, getter] of Object.entries(checks)) {
     it("rejects missing and blank " + name, () => {
@@ -128,7 +126,6 @@ describe("feature-specific server configuration", () => {
 
   it("rejects invalid senders and header injection", () => {
     for (const from of ["invalid", "user@example.test\r\nBcc: other@example.test"]) {
-      expect(() => getEmailConfig({ ...fixture, EMAIL_FROM: from })).toThrow("EMAIL_FROM");
       expect(() => getBrevoConfig({ ...fixture, EMAIL_FROM: from })).toThrow("EMAIL_FROM");
     }
   });

@@ -13,7 +13,6 @@ beforeEach(() => {
   vi.stubEnv("EMAIL_PROVIDER", "brevo");
   vi.stubEnv("BREVO_API_KEY", "synthetic-key");
   vi.stubEnv("EMAIL_FROM", "Anonymous Talk <from@example.org>");
-  vi.stubEnv("RESEND_API_KEY", undefined);
   send.mockReset().mockImplementation(async () => Response.json({ messageId: "accepted" }, { status: 201 }));
 });
 

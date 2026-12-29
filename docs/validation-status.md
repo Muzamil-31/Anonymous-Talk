@@ -35,7 +35,12 @@ write diagnostic logs. The command did not report a successful uninstall.
 Separate metadata checks (exit 0) confirmed React Email was absent from
 the manifest and disk, with no react-email or domutils lockfile entries.
 All 34 remaining direct versions match the manifest, lockfile and installed
-packages, including resend 6.51.0 and openai 7.82.1.
+packages, including openai 7.82.1.
+
+Brevo email delivery uses native server-side fetch and requires no email SDK.
+The unused `resend` dependency remains declared at version 6.51.0 pending
+separate removal approval. Post-cleanup validation and live delivery checks
+are still pending.
 
 | Command | Exit | Result |
 | --- | --- | --- |

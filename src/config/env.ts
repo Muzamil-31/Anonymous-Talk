@@ -45,7 +45,6 @@ const schemas = {
   MONGODB_URI: z.string().refine(validMongoUri),
   AUTH_SECRET: secret,
   OTP_SECRET: secret,
-  RESEND_API_KEY: z.string().regex(/^\S+$/),
   EMAIL_PROVIDER: z.literal("brevo"),
   BREVO_API_KEY: z.string().regex(/^[!-~]+$/),
   EMAIL_FROM: z.string().refine((value) => {
@@ -80,14 +79,6 @@ export function getBrevoConfig(source: Environment = process.env) {
   const from = read(source, "EMAIL_FROM");
   const parts = namedSender.exec(from);
   return { apiKey, sender: { name: parts?.[1].trim(), email: parts?.[2] ?? from } };
-}
-
-// Legacy Resend client only. Never pass it the Brevo credential.
-export function getEmailConfig(source: Environment = process.env) {
-  return {
-    apiKey: read(source, "RESEND_API_KEY"),
-    from: read(source, "EMAIL_FROM"),
-  };
 }
 
 function readSecret(source: Environment, key: "AUTH_SECRET" | "OTP_SECRET") {
